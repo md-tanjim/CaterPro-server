@@ -7,6 +7,10 @@ import { authenticate } from "./middleware/authenticate.js";
 import { managerRouter } from "./modules/managers/manager.routes.js";
 import { userRouter } from "./modules/users/user.routes.js";
 import { adminRouter } from "./modules/admin/admin.routes.js";
+import { adminCategoryRouter } from "./modules/categories/category.routes.js";
+import { getPublicCategories } from "./modules/categories/category.controller.js";
+import { packageRouter } from "./modules/packages/package.routes.js";
+import { publicPackageRouter } from "./modules/packages/public-package.routes.js";
 
 export function createApp(auth: Auth) {
   const app = express();
@@ -27,6 +31,10 @@ export function createApp(auth: Auth) {
   app.use("/api/users", userRouter);
   app.use("/api/managers", managerRouter);
   app.use("/api/admin", adminRouter);
+  app.get("/api/categories", getPublicCategories);
+  app.use("/api/packages", publicPackageRouter);
+  app.use("/api/admin/categories", adminCategoryRouter);
+  app.use("/api/manager/packages", packageRouter);
 
   app.get("/api/health", (_req, res) => {
     res.status(200).json({

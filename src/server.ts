@@ -3,10 +3,14 @@ import { createAuth } from "./config/auth.js";
 import { closeDatabase, connectToDatabase } from "./config/db.js";
 import { env } from "./config/env.js";
 import { ensureManagerIndexes } from "./modules/managers/manager.service.js";
+import { ensureCategoryIndexes } from "./modules/categories/category.service.js";
+import { ensurePackageIndexes } from "./modules/packages/package.service.js";
 
 async function startServer(): Promise<void> {
   await connectToDatabase();
   await ensureManagerIndexes();
+  await ensureCategoryIndexes();
+  await ensurePackageIndexes();
 
   const auth = createAuth();
   const app = createApp(auth);
