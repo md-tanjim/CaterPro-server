@@ -172,6 +172,34 @@ describe("Manager application and Admin review API", () => {
     expect(response.body.application.status).toBe("PENDING");
     approvedApplicationId = response.body.application._id;
 
+    const pendingEdit = await request(server)
+      .patch("/api/managers/me")
+      .set(customer.headers)
+      .send({ businessName: "Updated Pending Catering Business" })
+      .expect(200);
+    expect(pendingEdit.body.application.businessName).toBe("Updated Pending Catering Business");
+    expect(pendingEdit.body.application.status).toBe("PENDING");
+
+    await request(server)
+      .patch("/api/managers/me")
+      .set(customer.headers)
+      .send({})
+      .expect(400);
+    await request(server)
+      .patch("/api/managers/me")
+      .set(customer.headers)
+      .send({ contactEmail: "not-an-email" })
+      .expect(400);
+    await request(server)
+      .patch("/api/managers/me")
+      .set(customer.headers)
+      .send({ userId: new ObjectId().toString() })
+      .expect(400);
+    await request(server)
+      .patch("/api/managers/me")
+      .send({ businessName: "Unauthenticated Edit" })
+      .expect(401);
+
     await request(server)
       .post("/api/managers/apply")
       .set(customer.headers)
@@ -201,6 +229,12 @@ describe("Manager application and Admin review API", () => {
 
     const me = await request(server).get("/api/me").set(customer.headers).expect(200);
     expect(me.body.user.role).toBe("CATERING_MANAGER");
+
+    await request(server)
+      .patch("/api/managers/me")
+      .set(customer.headers)
+      .send({ businessName: "Attempted Approved Profile Edit" })
+      .expect(403);
 
     await request(server)
       .patch(`/api/managers/applications/${approvedApplicationId}/approve`)
@@ -243,6 +277,21 @@ describe("Manager application and Admin review API", () => {
       .set(admin.headers)
       .send({ rejectionReason })
       .expect(409);
+
+    const corrected = await request(server)
+      .patch("/api/managers/me")
+      .set(secondCustomer.headers)
+      .send({
+        businessName: "Corrected Catering Business",
+        contactPhone: "+880 1812 987654",
+      })
+      .expect(200);
+    expect(corrected.body.application.status).toBe("PENDING");
+    expect(corrected.body.application.businessName).toBe("Corrected Catering Business");
+    expect(corrected.body.application.contactPhone).toBe("+880 1812 987654");
+    expect(corrected.body.application.review.rejectionReason).toBeNull();
+    expect(corrected.body.application.review.reviewedAt).toBeNull();
+
   });
 
   it("rejects invalid review reasons, filters, IDs and unauthorized Admin actions", async () => {

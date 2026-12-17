@@ -14,4 +14,12 @@ export const managerApplicationSchema = z.object({
   coverImage: z.string().url().nullable().optional(),
 }).strict();
 
+export const updateManagerApplicationSchema = managerApplicationSchema
+  .partial()
+  .strict()
+  .refine((value) => Object.keys(value).length > 0, {
+    message: "Provide at least one manager application field to update.",
+  });
+
 export type ManagerApplicationInput = z.infer<typeof managerApplicationSchema>;
+export type UpdateManagerApplicationInput = z.infer<typeof updateManagerApplicationSchema>;

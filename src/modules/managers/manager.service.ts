@@ -1,6 +1,6 @@
 import { ObjectId, type Collection } from "mongodb";
 import { getDatabase, getMongoClient } from "../../config/db.js";
-import type { ManagerApplicationInput } from "./manager.validation.js";
+import type { ManagerApplicationInput, UpdateManagerApplicationInput } from "./manager.validation.js";
 import type { ManagerApplicationListQuery } from "./manager.admin.validation.js";
 
 export type ManagerStatus = "INCOMPLETE" | "PENDING" | "APPROVED" | "REJECTED" | "SUSPENDED";
@@ -28,6 +28,7 @@ export interface ManagerDocument {
   };
   createdAt: Date;
   updatedAt: Date;
+  revision?: number;
 }
 
 export type ManagerReviewErrorCode =
@@ -53,6 +54,64 @@ export async function ensureManagerIndexes(): Promise<void> {
 
 export async function getManagerApplication(userId: string) {
   return managers().findOne({ userId: new ObjectId(userId) });
+}
+
+export async function updateManagerApplication(
+  userId: string,
+  input: UpdateManagerApplicationInput,
+) {
+  const userObjectId = new ObjectId(userId);
+  const collection = managers();
+  const existing = await collection.findOne({ userId: userObjectId });
+
+  if (!existing) {
+    throw new Error("MANAGER_APPLICATION_NOT_FOUND");
+  }
+  if (existing.status !== "PENDING" && existing.status !== "REJECTED") {
+    throw new Error("MANAGER_APPLICATION_NOT_EDITABLE");
+  }
+
+  const fields: Record<string, unknown> = { updatedAt: new Date() };
+  for (const key of [
+    "businessName",
+    "description",
+    "contactEmail",
+    "contactPhone",
+    "address",
+    "logo",
+    "coverImage",
+  ] as const) {
+    if (input[key] !== undefined) fields[key] = input[key];
+  }
+
+  // A rejected application returns to the review queue after the applicant edits it.
+  if (existing.status === "REJECTED") {
+    fields.status = "PENDING";
+    fields.review = { reviewedBy: null, reviewedAt: null, rejectionReason: null };
+  }
+
+  // updatedAt is a compare-and-set guard: an Admin review racing this edit wins
+  // or the edit wins, but a stale edit cannot overwrite a newly reviewed record.
+  const revisionFilter = existing.revision === undefined
+    ? { revision: { $exists: false } }
+    : { revision: existing.revision };
+
+  const result = await collection.updateOne(
+    {
+      _id: existing._id,
+      userId: userObjectId,
+      status: existing.status,
+      updatedAt: existing.updatedAt,
+      ...revisionFilter,
+    },
+    { $set: fields, $inc: { revision: 1 } },
+  );
+
+  if (result.matchedCount !== 1) {
+    throw new Error("MANAGER_APPLICATION_STATE_CHANGED");
+  }
+
+  return collection.findOne({ _id: existing._id });
 }
 
 export async function submitManagerApplication(userId: string, input: ManagerApplicationInput) {

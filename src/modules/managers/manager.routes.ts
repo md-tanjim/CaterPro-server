@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { authenticate, authorize } from "../../middleware/authenticate.js";
-import { applyForManager, getMyManagerApplication } from "./manager.controller.js";
+import { applyForManager, getMyManagerApplication, updateMyManagerApplication } from "./manager.controller.js";
 import {
   approveManagerApplicationByAdmin,
   getManagerApplications,
@@ -12,6 +12,7 @@ const managerRouter = Router();
 managerRouter.use(authenticate);
 
 managerRouter.get("/me", authorize("CUSTOMER", "CATERING_MANAGER"), getMyManagerApplication);
+managerRouter.patch("/me", authorize("CUSTOMER"), updateMyManagerApplication);
 managerRouter.post("/apply", authorize("CUSTOMER"), applyForManager);
 
 managerRouter.get("/applications", authorize("ADMIN"), getManagerApplications);
