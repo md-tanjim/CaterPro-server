@@ -4,6 +4,7 @@ import { toNodeHandler } from "better-auth/node";
 import type { Auth } from "./config/auth.js";
 import { env } from "./config/env.js";
 import { authenticate } from "./middleware/authenticate.js";
+import { managerRouter } from "./modules/managers/manager.routes.js";
 
 export function createApp(auth: Auth) {
   const app = express();
@@ -20,6 +21,8 @@ export function createApp(auth: Auth) {
   app.all("/api/auth/*splat", toNodeHandler(auth));
 
   app.use(express.json({ limit: "1mb" }));
+
+  app.use("/api/managers", managerRouter);
 
   app.get("/api/health", (_req, res) => {
     res.status(200).json({

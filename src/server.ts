@@ -2,9 +2,11 @@ import { createApp } from "./app.js";
 import { createAuth } from "./config/auth.js";
 import { closeDatabase, connectToDatabase } from "./config/db.js";
 import { env } from "./config/env.js";
+import { ensureManagerIndexes } from "./modules/managers/manager.service.js";
 
 async function startServer(): Promise<void> {
   await connectToDatabase();
+  await ensureManagerIndexes();
 
   const auth = createAuth();
   const app = createApp(auth);
