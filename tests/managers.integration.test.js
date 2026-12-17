@@ -2,6 +2,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import request from "supertest";
 import { ObjectId } from "mongodb";
 import { createApp } from "../src/app.js";
+import { authenticate, authorize } from "../src/middleware/authenticate.js";
+import { requireActiveManager } from "../src/modules/managers/manager.middleware.js";
 import { createAuth } from "../src/config/auth.js";
 import { closeDatabase, connectToDatabase, getDatabase } from "../src/config/db.js";
 import { ensureManagerIndexes } from "../src/modules/managers/manager.service.js";
@@ -57,6 +59,16 @@ describe("Manager application and Admin review API", () => {
 
     const auth = createAuth();
     const app = createApp(auth);
+
+    // Test-only route proves the reusable manager guard blocks suspended accounts.
+    app.get(
+      "/__test/manager-operation",
+      authenticate,
+      authorize("CATERING_MANAGER"),
+      requireActiveManager,
+      (_req, res) => res.status(200).json({ success: true }),
+    );
+
     server = app.listen(testPort);
     await new Promise((resolve, reject) => {
       server.once("listening", resolve);
@@ -240,6 +252,91 @@ describe("Manager application and Admin review API", () => {
       .patch(`/api/managers/applications/${approvedApplicationId}/approve`)
       .set(admin.headers)
       .expect(409);
+  });
+
+
+  it("suspends and reactivates an approved manager with audited status transitions", async () => {
+    await request(server)
+      .get("/__test/manager-operation")
+      .set(customer.headers)
+      .expect(200);
+
+    const suspensionReason = "Repeated service-quality violations confirmed by Admin review.";
+    const suspended = await request(server)
+      .patch(`/api/managers/applications/${approvedApplicationId}/status`)
+      .set(admin.headers)
+      .send({ status: "SUSPENDED", reason: suspensionReason })
+      .expect(200);
+
+    expect(suspended.body.application.status).toBe("SUSPENDED");
+    expect(suspended.body.application.statusAudit).toHaveLength(1);
+    expect(suspended.body.application.statusAudit[0]).toMatchObject({
+      changedBy: expect.any(String),
+      previousStatus: "APPROVED",
+      newStatus: "SUSPENDED",
+      reason: suspensionReason,
+    });
+    expect(suspended.body.application.statusAudit[0].changedAt).toBeTruthy();
+    expect(suspended.body.application.review.reviewedBy).toBeTruthy();
+
+    const currentUser = await request(server).get("/api/me").set(customer.headers).expect(200);
+    expect(currentUser.body.user.role).toBe("CATERING_MANAGER");
+
+    const ownApplication = await request(server)
+      .get("/api/managers/me")
+      .set(customer.headers)
+      .expect(200);
+    expect(ownApplication.body.application.status).toBe("SUSPENDED");
+
+    await request(server)
+      .get("/__test/manager-operation")
+      .set(customer.headers)
+      .expect(403);
+
+    await request(server)
+      .patch(`/api/managers/applications/${approvedApplicationId}/status`)
+      .set(admin.headers)
+      .send({ status: "SUSPENDED", reason: suspensionReason })
+      .expect(409);
+
+    await request(server)
+      .patch(`/api/managers/applications/${approvedApplicationId}/status`)
+      .set(customer.headers)
+      .send({ status: "APPROVED", reason: "Attempted unauthorized reactivation." })
+      .expect(403);
+
+    await request(server)
+      .patch(`/api/managers/applications/${approvedApplicationId}/status`)
+      .set(admin.headers)
+      .send({ status: "PENDING", reason: "Invalid transition attempt." })
+      .expect(400);
+
+    await request(server)
+      .patch("/api/managers/applications/not-an-object-id/status")
+      .set(admin.headers)
+      .send({ status: "APPROVED", reason: "Invalid identifier test." })
+      .expect(400);
+
+    const reactivationReason = "Suspension requirements have been satisfied and verified.";
+    const reactivated = await request(server)
+      .patch(`/api/managers/applications/${approvedApplicationId}/status`)
+      .set(admin.headers)
+      .send({ status: "APPROVED", reason: reactivationReason })
+      .expect(200);
+
+    expect(reactivated.body.application.status).toBe("APPROVED");
+    expect(reactivated.body.application.statusAudit).toHaveLength(2);
+    expect(reactivated.body.application.statusAudit[0].reason).toBe(suspensionReason);
+    expect(reactivated.body.application.statusAudit[1]).toMatchObject({
+      previousStatus: "SUSPENDED",
+      newStatus: "APPROVED",
+      reason: reactivationReason,
+    });
+
+    await request(server)
+      .get("/__test/manager-operation")
+      .set(customer.headers)
+      .expect(200);
   });
 
   it("rejects an application without promoting the applicant and exposes the reason", async () => {

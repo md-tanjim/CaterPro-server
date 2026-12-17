@@ -39,7 +39,7 @@ Express + TypeScript backend for the CaterPro catering service platform.
 
 ## Automated API testing
 
-The integration tests use Vitest and Supertest. They start the Express app in-process, create temporary Customer/Admin accounts, authenticate requests, and verify customer profile, manager application submission/editing/review, and Admin user-management workflows.
+The integration tests use Vitest and Supertest. They start the Express app in-process, create temporary Customer/Admin accounts, authenticate requests, and verify customer profile, manager application submission/editing/review, manager suspension/reactivation and access control, and Admin user-management workflows.
 
 Safety measures:
 - Tests use a dedicated database named `caterpro_test_<process-id>`; they do not use the development database name.
@@ -56,4 +56,4 @@ npm run check
 
 ## Current status
 
-Backend foundation, BetterAuth/JWT authentication, customer profile management, manager application submission/editing/Admin review, and Admin user management are implemented. Phase 2.0, 2.1, 2.2 and 2.3 are complete; Phase 2.4 (manager activation/deactivation/suspension) and 2.5 (integration/security gate) remain. The automated API suite currently passes 10 integration tests. Other business modules remain in their planned phases.
+Backend foundation, BetterAuth/JWT authentication, customer profile management, manager application submission/editing/Admin review, Admin user management, and manager suspension/reactivation are implemented. Phase 2.0 through 2.4 are complete; Phase 2.5 (integration/security gate) remains. The automated API suite currently passes 11 integration tests. Manager-only business routes must apply `requireActiveManager` after authentication and `authorize("CATERING_MANAGER")`. Other business modules remain in their planned phases.

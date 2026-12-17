@@ -5,6 +5,7 @@ import {
   approveManagerApplicationByAdmin,
   getManagerApplications,
   rejectManagerApplicationByAdmin,
+  changeManagerStatusByAdmin,
 } from "./manager.admin.controller.js";
 
 const managerRouter = Router();
@@ -25,6 +26,11 @@ managerRouter.patch(
   "/applications/:id/reject",
   authorize("ADMIN"),
   rejectManagerApplicationByAdmin,
+);
+managerRouter.patch(
+  "/applications/:id/status",
+  authorize("ADMIN"),
+  changeManagerStatusByAdmin,
 );
 
 export { managerRouter };

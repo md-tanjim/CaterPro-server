@@ -2,6 +2,7 @@ import { ObjectId, type Collection } from "mongodb";
 import { getDatabase, getMongoClient } from "../../config/db.js";
 import type { ManagerApplicationInput, UpdateManagerApplicationInput } from "./manager.validation.js";
 import type { ManagerApplicationListQuery } from "./manager.admin.validation.js";
+import type { ManagerStatusChangeInput } from "./manager.status.validation.js";
 
 export type ManagerStatus = "INCOMPLETE" | "PENDING" | "APPROVED" | "REJECTED" | "SUSPENDED";
 
@@ -29,6 +30,13 @@ export interface ManagerDocument {
   createdAt: Date;
   updatedAt: Date;
   revision?: number;
+  statusAudit?: Array<{
+    changedBy: ObjectId;
+    changedAt: Date;
+    previousStatus: "APPROVED" | "SUSPENDED";
+    newStatus: "APPROVED" | "SUSPENDED";
+    reason: string;
+  }>;
 }
 
 export type ManagerReviewErrorCode =
@@ -40,6 +48,18 @@ export class ManagerReviewError extends Error {
   constructor(public readonly code: ManagerReviewErrorCode, message: string) {
     super(message);
     this.name = "ManagerReviewError";
+  }
+}
+
+export type ManagerStatusChangeErrorCode =
+  | "APPLICATION_NOT_FOUND"
+  | "INVALID_STATUS_TRANSITION"
+  | "STATUS_CHANGED";
+
+export class ManagerStatusChangeError extends Error {
+  constructor(public readonly code: ManagerStatusChangeErrorCode, message: string) {
+    super(message);
+    this.name = "ManagerStatusChangeError";
   }
 }
 
@@ -163,6 +183,7 @@ export async function submitManagerApplication(userId: string, input: ManagerApp
     ...applicationFields,
     status: "PENDING",
     review: { reviewedBy: null, reviewedAt: null, rejectionReason: null },
+    statusAudit: [],
     createdAt: now,
   };
 
@@ -295,4 +316,58 @@ export async function rejectManagerApplication(
   }
 
   return managers().findOne({ _id: new ObjectId(applicationId) });
+}
+
+export async function changeManagerStatus(
+  applicationId: string,
+  adminId: string,
+  input: ManagerStatusChangeInput,
+) {
+  const applicationObjectId = new ObjectId(applicationId);
+  const application = await managers().findOne({ _id: applicationObjectId });
+
+  if (!application) {
+    throw new ManagerStatusChangeError("APPLICATION_NOT_FOUND", "Manager application not found.");
+  }
+
+  const isAllowedTransition =
+    (application.status === "APPROVED" && input.status === "SUSPENDED") ||
+    (application.status === "SUSPENDED" && input.status === "APPROVED");
+
+  if (!isAllowedTransition) {
+    throw new ManagerStatusChangeError(
+      "INVALID_STATUS_TRANSITION",
+      "Only approved managers can be suspended, and only suspended managers can be reactivated.",
+    );
+  }
+
+  const previousStatus = application.status as "APPROVED" | "SUSPENDED";
+  const now = new Date();
+  const result = await managers().updateOne(
+    { _id: applicationObjectId, status: previousStatus },
+    {
+      $set: {
+        status: input.status,
+        updatedAt: now,
+      },
+      $push: {
+        statusAudit: {
+          changedBy: new ObjectId(adminId),
+          changedAt: now,
+          previousStatus,
+          newStatus: input.status,
+          reason: input.reason,
+        },
+      },
+    },
+  );
+
+  if (result.matchedCount !== 1) {
+    throw new ManagerStatusChangeError(
+      "STATUS_CHANGED",
+      "The manager status changed during this request. Refresh and try again.",
+    );
+  }
+
+  return managers().findOne({ _id: applicationObjectId });
 }
