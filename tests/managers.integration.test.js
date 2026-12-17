@@ -519,6 +519,42 @@ describe("Manager application and Admin review API", () => {
   });
 
 
+  it("allows Admin to promote a Customer to Admin but prevents arbitrary role changes", async () => {
+    const secondUser = await getDatabase().collection("user").findOne({ email: secondCustomer.email });
+    const adminUser = await getDatabase().collection("user").findOne({ email: admin.email });
+    expect(secondUser?._id).toBeTruthy();
+    expect(adminUser?._id).toBeTruthy();
+
+    // A Customer cannot be assigned the manager role directly.
+    await request(server)
+      .patch(`/api/admin/users/${secondUser._id}/role`)
+      .set(admin.headers)
+      .send({ role: "CATERING_MANAGER" })
+      .expect(400);
+
+    const promoted = await request(server)
+      .patch(`/api/admin/users/${secondUser._id}/role`)
+      .set(admin.headers)
+      .send({ role: "ADMIN" })
+      .expect(200);
+
+    expect(promoted.body.user.role).toBe("ADMIN");
+    expect(promoted.body.user).not.toHaveProperty("password");
+
+    const liveUser = await request(server)
+      .get("/api/me")
+      .set(secondCustomer.headers)
+      .expect(200);
+    expect(liveUser.body.user.role).toBe("ADMIN");
+
+    // Existing Admin accounts cannot be demoted through this endpoint.
+    await request(server)
+      .patch(`/api/admin/users/${adminUser._id}/role`)
+      .set(admin.headers)
+      .send({ role: "CUSTOMER" })
+      .expect(400);
+  });
+
   it("handles simultaneous first-time manager applications without duplicate records or server errors", async () => {
     const suffix = `race-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     const raceCustomer = await createAccount("CaterPro Concurrent Applicant", `${suffix}@example.com`);

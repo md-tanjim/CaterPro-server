@@ -7,4 +7,11 @@ export const adminUserListQuerySchema = z.object({
   search: z.string().trim().min(1).max(100).optional(),
 }).strict();
 
+// The Admin user-management action intentionally supports only CUSTOMER → ADMIN.
+// Catering Manager promotion must go through the manager application approval transaction.
+export const adminUserRoleChangeSchema = z.object({
+  role: z.literal("ADMIN"),
+}).strict();
+
 export type AdminUserListQuery = z.infer<typeof adminUserListQuerySchema>;
+export type AdminUserRoleChangeInput = z.infer<typeof adminUserRoleChangeSchema>;
