@@ -35,6 +35,8 @@ async function createAccount(name, email) {
     name,
     email,
     password: testPassword,
+    // Deliberately attempt privilege escalation; BetterAuth must ignore this client field.
+    role: "ADMIN",
   });
   expect(signup.status, "test account signup").toBe(200);
 
@@ -109,6 +111,7 @@ describe("Manager application and Admin review API", () => {
   it("creates Customers with the server-controlled CUSTOMER role", async () => {
     const response = await request(server).get("/api/me").set(customer.headers).expect(200);
     expect(response.body.user.role).toBe("CUSTOMER");
+    expect(response.body.user.role).not.toBe("ADMIN");
   });
 
   it("retrieves and updates only the signed-in user's permitted profile fields", async () => {
@@ -183,6 +186,12 @@ describe("Manager application and Admin review API", () => {
 
     expect(response.body.application.status).toBe("PENDING");
     approvedApplicationId = response.body.application._id;
+
+    // Pending applicants are Customers, not active Catering Managers.
+    await request(server)
+      .get("/__test/manager-operation")
+      .set(customer.headers)
+      .expect(403);
 
     const pendingEdit = await request(server)
       .patch("/api/managers/me")
@@ -369,6 +378,12 @@ describe("Manager application and Admin review API", () => {
     expect(ownApplication.body.application.status).toBe("REJECTED");
     expect(ownApplication.body.application.review.rejectionReason).toBe(rejectionReason);
 
+    // Rejected applicants also remain Customers and cannot enter manager operations.
+    await request(server)
+      .get("/__test/manager-operation")
+      .set(secondCustomer.headers)
+      .expect(403);
+
     await request(server)
       .patch(`/api/managers/applications/${rejectedApplicationId}/reject`)
       .set(admin.headers)
@@ -463,6 +478,28 @@ describe("Manager application and Admin review API", () => {
     });
     expect(detail.body.user).not.toHaveProperty("password");
     expect(detail.body.user).not.toHaveProperty("sessions");
+  });
+
+
+  it("handles simultaneous first-time manager applications without duplicate records or server errors", async () => {
+    const suffix = `race-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const raceCustomer = await createAccount("CaterPro Concurrent Applicant", `${suffix}@example.com`);
+    const payload = validApplication(raceCustomer.email, "Concurrent Submission Catering");
+
+    const responses = await Promise.all([
+      request(server).post("/api/managers/apply").set(raceCustomer.headers).send(payload),
+      request(server).post("/api/managers/apply").set(raceCustomer.headers).send(payload),
+    ]);
+
+    expect(responses.map((response) => response.status).sort()).toEqual([201, 409]);
+
+    const records = await getDatabase()
+      .collection("managers")
+      .find({ userId: new ObjectId((await getDatabase().collection("user").findOne({ email: raceCustomer.email }))._id) })
+      .toArray();
+
+    expect(records).toHaveLength(1);
+    expect(records[0].status).toBe("PENDING");
   });
 
   it("rejects unauthorized, invalid and missing Admin user requests", async () => {

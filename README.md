@@ -56,4 +56,4 @@ npm run check
 
 ## Current status
 
-Backend foundation, BetterAuth/JWT authentication, customer profile management, manager application submission/editing/Admin review, Admin user management, and manager suspension/reactivation are implemented. Phase 2.0 through 2.4 are complete; Phase 2.5 (integration/security gate) remains. The automated API suite currently passes 11 integration tests. Manager-only business routes must apply `requireActiveManager` after authentication and `authorize("CATERING_MANAGER")`. Other business modules remain in their planned phases.
+Backend foundation, BetterAuth/JWT authentication, customer profile management, manager application submission/editing/Admin review, Admin user management, and manager suspension/reactivation are implemented. Phase 2.0 through 2.5 are complete. The Phase 2 integration/security gate passed, and the automated API suite currently passes 12 integration tests. Manager-only business routes must apply `requireActiveManager` after authentication and `authorize("CATERING_MANAGER")`. Other business modules remain in their planned phases.

@@ -1,4 +1,4 @@
-import { ObjectId, type Collection } from "mongodb";
+import { MongoServerError, ObjectId, type Collection } from "mongodb";
 import { getDatabase, getMongoClient } from "../../config/db.js";
 import type { ManagerApplicationInput, UpdateManagerApplicationInput } from "./manager.validation.js";
 import type { ManagerApplicationListQuery } from "./manager.admin.validation.js";
@@ -187,7 +187,18 @@ export async function submitManagerApplication(userId: string, input: ManagerApp
     createdAt: now,
   };
 
-  await collection.insertOne(document);
+  try {
+    await collection.insertOne(document);
+  } catch (error) {
+    // The unique userId index is the final guard against simultaneous first-time
+    // submissions. Convert its duplicate-key race into the same safe 409 conflict
+    // as an already-existing pending application.
+    if (error instanceof MongoServerError && error.code === 11000) {
+      throw new Error("MANAGER_APPLICATION_ALREADY_PENDING");
+    }
+    throw error;
+  }
+
   return document;
 }
 
