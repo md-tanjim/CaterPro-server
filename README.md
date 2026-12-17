@@ -18,13 +18,15 @@ Express + TypeScript backend for the CaterPro catering service platform.
 
 2. Copy `.env.example` to `.env` and set a valid MongoDB connection string.
 
-3. Start the development server:
+3. Set `IMGBB_API_KEY` in the backend `.env` file to enable authenticated image uploads. Keep this key server-side; never add it to frontend environment variables.
+
+4. Start the development server:
 
    ```bash
    npm run dev
    ```
 
-4. Check the API health endpoint at `http://localhost:5000/api/health`.
+5. Check the API health endpoint at `http://localhost:5000/api/health`.
 
 ## Available scripts
 
@@ -56,4 +58,4 @@ npm run check
 
 ## Current status
 
-Backend foundation, BetterAuth/JWT authentication, customer profile management, manager application submission/editing/Admin review, Admin user management, and manager suspension/reactivation are implemented. Phase 2.0 through 2.5 are complete. The Phase 2 integration/security gate passed, and the automated API suite currently passes 12 integration tests. Manager-only business routes must apply `requireActiveManager` after authentication and `authorize("CATERING_MANAGER")`. Other business modules remain in their planned phases.
+Backend foundation, BetterAuth/JWT authentication, customer profile management, authenticated ImgBB profile-image uploads, manager application submission/editing/Admin review, Admin user management, and manager suspension/reactivation are implemented. The API suite currently passes 17 tests across the manager/Admin integration suite and ImgBB upload-service unit tests. It validates image upload authentication, file signatures, MIME types, size limits, provider maintenance handling and hosted-URL validation. Phase 2.0 through 2.5 are complete. The Phase 2 integration/security gate passed. Manager-only business routes must apply `requireActiveManager` after authentication and `authorize("CATERING_MANAGER")`. Other business modules remain in their planned phases.

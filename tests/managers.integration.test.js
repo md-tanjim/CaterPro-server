@@ -177,6 +177,44 @@ describe("Manager application and Admin review API", () => {
       .expect(401);
   });
 
+  it("protects the profile image upload endpoint and validates image files", async () => {
+    await request(server)
+      .post("/api/users/me/image")
+      .expect(401);
+
+    await request(server)
+      .post("/api/users/me/image")
+      .set(customer.headers)
+      .expect(400);
+
+    await request(server)
+      .post("/api/users/me/image")
+      .set(customer.headers)
+      .attach("image", Buffer.from("not-an-image"), {
+        filename: "fake.jpg",
+        contentType: "image/jpeg",
+      })
+      .expect(400);
+
+    await request(server)
+      .post("/api/users/me/image")
+      .set(customer.headers)
+      .attach("image", Buffer.from("not-an-image"), {
+        filename: "fake.gif",
+        contentType: "image/gif",
+      })
+      .expect(400);
+
+    await request(server)
+      .post("/api/users/me/image")
+      .set(customer.headers)
+      .attach("image", Buffer.alloc(5 * 1024 * 1024 + 1, 0), {
+        filename: "oversized.png",
+        contentType: "image/png",
+      })
+      .expect(413);
+  });
+
   it("allows a Customer to apply and prevents duplicate pending applications", async () => {
     const response = await request(server)
       .post("/api/managers/apply")

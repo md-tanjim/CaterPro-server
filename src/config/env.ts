@@ -9,6 +9,7 @@ const envSchema = z.object({
   DB_NAME: z.string().min(1).default("caterpro"),
   BETTER_AUTH_SECRET: z.string().min(32, "BETTER_AUTH_SECRET must be at least 32 characters"),
   BETTER_AUTH_URL: z.string().url(),
+  IMGBB_API_KEY: z.string().trim().optional(),
 });
 
 const parsedEnv = envSchema.safeParse(process.env);
