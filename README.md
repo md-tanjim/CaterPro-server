@@ -30,9 +30,30 @@ Express + TypeScript backend for the CaterPro catering service platform.
 
 - `npm run dev` — start the development server with reload.
 - `npm run typecheck` — check TypeScript types.
+- `npm test` — run the automated test suite once.
+- `npm run test:watch` — run tests in watch mode during development.
+- `npm run test:api` — run API integration tests against an isolated test database.
 - `npm run build` — compile TypeScript into `dist/`.
+- `npm run check` — run typecheck, API integration tests and production build in sequence.
 - `npm start` — start the compiled server.
+
+## Automated API testing
+
+The integration tests use Vitest and Supertest. They start the Express app in-process, create temporary Customer/Admin accounts, authenticate requests, and verify customer profile, manager application/review, and Admin user-management workflows.
+
+Safety measures:
+- Tests use a dedicated database named `caterpro_test_<process-id>`; they do not use the development database name.
+- The test database is dropped before and after the suite.
+- The test server uses a process-specific local port.
+- The test suite does not require the development server to be running.
+- Keep a valid `.env` with MongoDB and BetterAuth configuration available. The test runner overrides the database name and auth URL for its isolated process.
+
+Run the complete backend check with:
+
+```bash
+npm run check
+```
 
 ## Current status
 
-Backend foundation only. Authentication, business modules, Stripe, ImgBB and AI integration will be added in their planned phases.
+Backend foundation, BetterAuth/JWT authentication, customer profile management, manager application/Admin review, and Admin user management are implemented. Phase 2.0, 2.1 and 2.2 are complete; Phase 2.3 (manager application editing), 2.4 (manager activation/deactivation/suspension) and 2.5 (integration/security gate) remain. The automated API suite currently passes 10 integration tests. Other business modules remain in their planned phases.

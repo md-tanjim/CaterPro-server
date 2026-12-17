@@ -5,6 +5,8 @@ import type { Auth } from "./config/auth.js";
 import { env } from "./config/env.js";
 import { authenticate } from "./middleware/authenticate.js";
 import { managerRouter } from "./modules/managers/manager.routes.js";
+import { userRouter } from "./modules/users/user.routes.js";
+import { adminRouter } from "./modules/admin/admin.routes.js";
 
 export function createApp(auth: Auth) {
   const app = express();
@@ -22,7 +24,9 @@ export function createApp(auth: Auth) {
 
   app.use(express.json({ limit: "1mb" }));
 
+  app.use("/api/users", userRouter);
   app.use("/api/managers", managerRouter);
+  app.use("/api/admin", adminRouter);
 
   app.get("/api/health", (_req, res) => {
     res.status(200).json({
