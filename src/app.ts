@@ -1,0 +1,41 @@
+import cors from "cors";
+import express from "express";
+import { toNodeHandler } from "better-auth/node";
+import type { Auth } from "./config/auth.js";
+import { env } from "./config/env.js";
+import { authenticate } from "./middleware/authenticate.js";
+
+export function createApp(auth: Auth) {
+  const app = express();
+
+  app.use(
+    cors({
+      origin: env.FRONTEND_URL,
+      credentials: true,
+      exposedHeaders: ["set-auth-jwt"],
+    }),
+  );
+
+  // BetterAuth must run before express.json() so its request body remains readable.
+  app.all("/api/auth/*splat", toNodeHandler(auth));
+
+  app.use(express.json({ limit: "1mb" }));
+
+  app.get("/api/health", (_req, res) => {
+    res.status(200).json({
+      success: true,
+      service: "caterpro-server",
+      timestamp: new Date().toISOString(),
+    });
+  });
+
+  // Temporary integration checkpoint that is also useful as the current-user API.
+  app.get("/api/me", authenticate, (req, res) => {
+    res.status(200).json({
+      success: true,
+      user: req.authUser,
+    });
+  });
+
+  return app;
+}
