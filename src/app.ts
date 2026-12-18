@@ -11,6 +11,7 @@ import { adminCategoryRouter } from "./modules/categories/category.routes.js";
 import { getPublicCategories } from "./modules/categories/category.controller.js";
 import { packageRouter } from "./modules/packages/package.routes.js";
 import { publicPackageRouter } from "./modules/packages/public-package.routes.js";
+import { bookingRouter } from "./modules/bookings/booking.routes.js";
 
 export function createApp(auth: Auth) {
   const app = express();
@@ -35,6 +36,7 @@ export function createApp(auth: Auth) {
   app.use("/api/packages", publicPackageRouter);
   app.use("/api/admin/categories", adminCategoryRouter);
   app.use("/api/manager/packages", packageRouter);
+  app.use("/api/bookings", bookingRouter);
 
   app.get("/api/health", (_req, res) => {
     res.status(200).json({

@@ -5,12 +5,14 @@ import { env } from "./config/env.js";
 import { ensureManagerIndexes } from "./modules/managers/manager.service.js";
 import { ensureCategoryIndexes } from "./modules/categories/category.service.js";
 import { ensurePackageIndexes } from "./modules/packages/package.service.js";
+import { ensureBookingIndexes } from "./modules/bookings/booking.service.js";
 
 async function startServer(): Promise<void> {
   await connectToDatabase();
   await ensureManagerIndexes();
   await ensureCategoryIndexes();
   await ensurePackageIndexes();
+  await ensureBookingIndexes();
 
   const auth = createAuth();
   const app = createApp(auth);
